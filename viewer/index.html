@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雪だるま 3D プレビュー</title>
+<meta name="claude:search" content="Blender 入門チュートリアルで作った雪だるまの 3D モデルを、ブラウザでぐるぐる回して見られるビューア。ドラッグで回転、ズーム、パーツをクリックするとどの基本図形からどう作ったかが表示され、分解表示やワイヤーフレーム表示もできる。雪景色のポストカードのような見た目の 3D モデルビューア。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: やさしく遊び心のある、冬の絵はがき
+   IDEA: 手のひらで回せるスノードーム
+   PICTURE: 3D の雪だるまそのもの。画面の主役で、パーツを押すと作り方のカードが出る
+   COLOUR and TYPE: 雪の白と冬空の深い青、差し色はマフラーの赤 / M PLUS Rounded 1c
+   LAYOUT: 控えめな見出し → 大きなビューア → 操作 → パーツ一覧 → 作り方 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f9fd,#0b1526);--ink:light-dark(#13233d,#eaf1fb);--sub:light-dark(#4b5d78,#a9b9d1);--card:light-dark(#ffffff,#13213a);--line:light-dark(#d9e3f0,#24365a);--blue:light-dark(#1d4e89,#7fb2ef);--red:#c8102e;--chip:light-dark(#eaf1fa,#1a2b49)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:28px 0 18px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;font-weight:800}
+.lead{margin:0;color:var(--sub);max-width:70ch}
+.stage{position:relative;height:clamp(380px,64vh,700px);border-radius:22px;overflow:hidden;background:light-dark(#a9c9ec,#0f1d33);box-shadow:0 18px 40px -24px rgba(19,35,61,.6)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;text-shadow:0 1px 3px rgba(0,0,0,.4);pointer-events:none;transition:opacity .4s}
+.load.done{opacity:0;visibility:hidden}
+.info{position:absolute;left:14px;bottom:14px;width:min(360px,calc(100% - 28px));background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);border-radius:16px;padding:14px 16px;box-shadow:0 8px 24px -12px rgba(0,0,0,.45)}
+.info b{display:block;font-size:19px;line-height:1.25}
+.info .kind{display:inline-block;margin:6px 0 4px;padding:2px 10px;border-radius:99px;background:var(--red);color:#fff;font-size:13px;font-weight:800}
+.info p{margin:2px 0 0;font-size:14px;color:var(--sub)}
+.hint{position:absolute;right:14px;top:12px;color:#fff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.5);pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:16px 0}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp>span{font-size:13px;color:var(--sub);margin-right:2px}
+button,.tog{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0b1526)}
+.slider{display:flex;align-items:center;gap:10px;min-height:44px}
+.slider input{width:160px;accent-color:var(--red)}
+.parts{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 8px}
+.parts button{min-height:40px;font-size:14px;background:var(--chip);border-color:transparent}
+.parts button[aria-pressed=true]{background:var(--red);color:#fff}
+section{padding:22px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.step h3{margin:0 0 6px;font-size:17px}
+.step p{margin:0 0 8px;font-size:15px;color:var(--sub)}
+pre{overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;background:light-dark(#13233d,#060d19);color:#eaf1fb;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5}
+.copy{min-height:36px;font-size:13px;padding:0 12px;margin-top:8px}
+a{color:var(--blue)}
+footer{padding:10px 0 36px;font-size:13px;color:var(--sub)}
+@media(max-width:600px){.stage{height:auto;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(320px,56vh,520px) auto}.stage canvas{position:static;grid-row:1;grid-column:1}.load{grid-row:1;grid-column:1;position:static}.info{position:static;grid-row:2;width:auto;border-radius:0;box-shadow:none}.hint{display:none}.slider input{width:120px}}
+@media(prefers-reduced-motion:reduce){.load{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>雪だるまを回してみよう</h1>
+    <p class="lead">Blender 入門レッスン02で作った、はじめての 3D モデルです。ドラッグで回転、ホイールやピンチでズーム。パーツをクリックすると、どの図形からどう作ったかが出ます。</p>
+  </header>
+
+  <div class="stage" id="stage" data-model="../lessons/02_snowman/snowman.glb">
+    <div class="load" id="load">読み込み中…</div>
+    <div class="hint">ドラッグ: 回転　右ドラッグ: 移動　ホイール: ズーム</div>
+    <div class="info" id="info" aria-live="polite">
+      <b id="iName">パーツを選んでみよう</b>
+      <span class="kind" id="iKind">Shift + A → Mesh</span>
+      <p id="iHow">雪だるまは、球・円すい・円柱・ドーナツ型（トーラス）を組み合わせて作っています。</p>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="grp" role="group" aria-label="視点">
+      <span>視点</span>
+      <button data-view="home">カメラ</button>
+      <button data-view="front">正面</button>
+      <button data-view="side">横</button>
+      <button data-view="top">上</button>
+    </div>
+    <div class="grp">
+      <button id="spin" aria-pressed="false">自動回転</button>
+      <button id="wire" aria-pressed="false">ワイヤーフレーム</button>
+    </div>
+    <label class="slider">分解して見る <input id="explode" type="range" min="0" max="1" step="0.01" value="0"></label>
+  </div>
+
+  <h2>パーツ一覧</h2>
+  <div class="parts" id="parts"></div>
+
+  <section>
+    <h2>自分で作るには</h2>
+    <div class="steps">
+      <div class="step">
+        <h3>マウスで作る</h3>
+        <p>レッスン02の README に、全パーツの半径・位置・色の表と、GUI での手順があります。</p>
+        <p><a href="https://github.com/daimatz/blender/blob/main/lessons/02_snowman/README.md">レッスン02: 雪だるまを作る</a></p>
+      </div>
+      <div class="step">
+        <h3>スクリプトで一発</h3>
+        <p>Blender をコマンドラインから動かすと、画像・.blend・.glb が書き出されます。</p>
+        <pre id="cmd">blender -b --factory-startup -P lessons/02_snowman/snowman.py</pre>
+        <button class="copy" id="copy">コピー</button>
+      </div>
+      <div class="step">
+        <h3>このビューアについて</h3>
+        <p>Blender の File → Export → glTF 2.0 で書き出した snowman.glb を three.js で表示しています。色は Blender のマテリアルそのままです。</p>
+      </div>
+    </div>
+  </section>
+  <footer>Blender 5.3.1 で作成 · <a href="https://github.com/daimatz/blender">github.com/daimatz/blender</a></footer>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+// Blender の名前 → [表示名, Shift+A で追加するもの, 作り方メモ]
+const PARTS = {
+  Body_Bottom: ["雪玉（下）", "UV Sphere", "Radius 1.0、位置 Z 0.9。地面に少しめり込ませて安定させる"],
+  Body_Middle: ["雪玉（中）", "UV Sphere", "Radius 0.7、位置 Z 2.4。下の玉に少しめり込ませる"],
+  Head: ["頭", "UV Sphere", "Radius 0.5、位置 Z 3.45"],
+  Eye_L: ["目（左）", "UV Sphere", "Radius 0.06、位置 (-0.17, -0.45, 3.56)。黒い Coal マテリアル"],
+  Eye_R: ["目（右）", "UV Sphere", "左目を Shift+D で複製して X に 0.34 動かす"],
+  Nose: ["鼻（にんじん）", "Cone", "Radius 1 0.08、Radius 2 0、Depth 0.45。X に 90° 回して正面へ向ける"],
+  Button_1: ["ボタン（上）", "UV Sphere", "Radius 0.07。1つ作って Shift+D で複製"],
+  Button_2: ["ボタン（中）", "UV Sphere", "Radius 0.07。真ん中の雪玉の表面に合わせて置く"],
+  Button_3: ["ボタン（下）", "UV Sphere", "Radius 0.07"],
+  Scarf: ["マフラー", "Torus", "Major Radius 0.40（輪の大きさ）、Minor Radius 0.10（太さ）"],
+  Scarf_Tail: ["マフラーの垂れ", "Cylinder", "Radius 0.10、Depth 0.55。Scale Y を 0.35 にして平たく、少し傾ける"],
+  Arm_L: ["腕（左）", "Cylinder", "Radius 0.035、Depth 1.3。Y に -55° 回す"],
+  Arm_R: ["腕（右）", "Cylinder", "Radius 0.035、Depth 1.3。Y に 55° 回す"],
+  Hat_Brim: ["帽子のつば", "Cylinder", "Radius 0.55、Depth 0.05"],
+  Hat_Crown: ["帽子", "Cylinder", "Radius 0.34、Depth 0.5"],
+  Hat_Band: ["帽子のリボン", "Cylinder", "Radius 0.345、Depth 0.09。帽子より少しだけ太くしてはみ出させる"],
+};
+const EXTRA = [
+  [/^Tree_\d+$/, "もみの木", "Cone ×3 + Cylinder", "円すいを3段重ねて、幹は円柱。Empty の子にして Shift+D で増やす"],
+  [/^Snowball_\d+$/, "足元の雪玉", "UV Sphere", "小さな球を地面に半分ほど埋める"],
+  [/^Ground$/, "地面", "Plane", "Size 300 の平面に雪のマテリアル"],
+];
+
+const stage = document.getElementById("stage");
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 3;
+controls.maxDistance = 40;
+
+// Blender 座標 (x, y, z) → three.js 座標 (x, z, -y)
+const VIEWS = {
+  home: [[7.2, 3.3, 10.8], [0, 2.0, 0]],
+  front: [[0, 2.6, 11.5], [0, 2.3, 0]],
+  side: [[11.5, 2.6, 0], [0, 2.3, 0]],
+  top: [[0, 13, 0.6], [0, 2, 0]],
+};
+
+const hemi = new THREE.HemisphereLight(0xbfd8ff, 0xffffff, 1.2);
+const sun = new THREE.DirectionalLight(0xfff1d9, 3.2);
+sun.position.set(-6, 10, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+sun.shadow.bias = -0.0004;
+sun.shadow.radius = 4;
+scene.add(hemi, sun);
+
+function applyTheme() {
+  const t = document.documentElement.dataset.theme;
+  const dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const sky = new THREE.Color(dark ? 0x0f1d33 : 0x9cc3ea);
+  scene.background = sky;
+  scene.fog = new THREE.Fog(sky, 35, 110);
+  hemi.color.set(dark ? 0x5d7bb0 : 0xbfd8ff);
+  hemi.intensity = dark ? 0.7 : 1.2;
+  sun.color.set(dark ? 0xb8cdf5 : 0xfff1d9);
+  sun.intensity = dark ? 1.6 : 3.2;
+}
+applyTheme();
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+function resize() {
+  const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize);
+ro.observe(stage);
+
+// 視点の移動（なめらかに）
+let fly = null;
+function goView(name, instant) {
+  const [p, t] = VIEWS[name];
+  const to = { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) };
+  if (instant || reduce) { camera.position.copy(to.p); controls.target.copy(to.t); controls.update(); fly = null; return; }
+  fly = { from: { p: camera.position.clone(), t: controls.target.clone() }, to, start: performance.now() };
+}
+goView("home", true);
+
+// モデルの読み込み
+let wire = false;       // ワイヤーフレーム表示中か
+const pieces = [];      // 雪だるまのパーツ（分解表示用）
+const meshes = [];      // クリック判定用
+let selected = null;
+const highlight = new Map();
+
+function partOf(obj) {
+  for (let o = obj; o; o = o.parent) {
+    if (PARTS[o.name]) return { key: o.name, label: PARTS[o.name][0], kind: PARTS[o.name][1], how: PARTS[o.name][2], root: o };
+    for (const [re, label, kind, how] of EXTRA) if (re.test(o.name)) return { key: o.name, label, kind, how, root: o };
+  }
+  return null;
+}
+
+new GLTFLoader().load(stage.dataset.model, (gltf) => {
+  const root = gltf.scene;
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = o.name !== "Ground";
+      o.receiveShadow = true;
+      // 地面は雪だるまと同じ Snow マテリアルを使っているので、ワイヤーフレーム切り替えの影響を受けないよう別にする
+      if (o.name === "Ground") o.material = o.material.clone();
+      o.material.envMapIntensity = 0.6;
+      meshes.push(o);
+    }
+  });
+  scene.add(root);
+  const snowman = root.getObjectByName("Snowman");
+  if (snowman) for (const c of snowman.children) pieces.push({ obj: c, base: c.position.clone() });
+  buildChips();
+  $("load").classList.add("done");
+}, (e) => {
+  if (e.total) $("load").textContent = `読み込み中… ${Math.round((e.loaded / e.total) * 100)}%`;
+  else $("load").textContent = `読み込み中… ${(e.loaded / 1048576).toFixed(1)} MB`;
+}, (err) => {
+  $("load").textContent = "モデルを読み込めませんでした（ローカルなら python3 -m http.server で開いてください）";
+  console.error(err);
+});
+
+// 選択とハイライト
+function select(part) {
+  for (const [m, mat] of highlight) m.material = mat;
+  highlight.clear();
+  selected = part;
+  if (part) {
+    part.root.traverse((o) => {
+      if (!o.isMesh) return;
+      highlight.set(o, o.material);
+      const h = o.material.clone();
+      h.emissive = new THREE.Color(0xff5a3c);
+      h.emissiveIntensity = 0.45;
+      h.wireframe = wire;
+      o.material = h;
+    });
+  }
+  $("iName").textContent = part ? part.label : "パーツを選んでみよう";
+  $("iKind").textContent = part ? `Shift + A → Mesh → ${part.kind}` : "Shift + A → Mesh";
+  $("iHow").textContent = part ? part.how : "雪だるまは、球・円すい・円柱・ドーナツ型（トーラス）を組み合わせて作っています。";
+  for (const b of $("parts").children) b.setAttribute("aria-pressed", String(!!part && b.dataset.key === part.key));
+}
+
+function buildChips() {
+  $("parts").innerHTML = Object.keys(PARTS).map((k) => `<button data-key="${k}" aria-pressed="false">${PARTS[k][0]}</button>`).join("");
+  $("parts").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const obj = scene.getObjectByName(b.dataset.key);
+    select(selected && selected.key === b.dataset.key ? null : obj && partOf(obj));
+  });
+}
+
+const ray = new THREE.Raycaster();
+let down = null;
+renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObjects(meshes, false)[0];
+  const part = hit ? partOf(hit.object) : null;
+  select(part && part.key === "Ground" ? null : part);
+});
+
+// 操作ボタン
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => goView(b.dataset.view)));
+$("spin").addEventListener("click", (e) => {
+  controls.autoRotate = !controls.autoRotate;
+  e.currentTarget.setAttribute("aria-pressed", String(controls.autoRotate));
+});
+$("wire").addEventListener("click", (e) => {
+  wire = !wire;
+  e.currentTarget.setAttribute("aria-pressed", String(wire));
+  const mats = new Set();
+  scene.traverse((o) => { if (o.isMesh && o.name !== "Ground") mats.add(o.material); });
+  for (const m of highlight.values()) mats.add(m);
+  for (const m of mats) m.wireframe = wire;
+});
+$("explode").addEventListener("input", (e) => {
+  const t = Number(e.target.value);
+  for (const { obj, base } of pieces) {
+    obj.position.set(base.x * (1 + 1.6 * t), base.y + Math.max(0, base.y - 0.9) * 0.5 * t, base.z * (1 + 1.6 * t));
+  }
+});
+$("copy").addEventListener("click", async (e) => {
+  try { await navigator.clipboard.writeText($("cmd").textContent); e.target.textContent = "コピーしました"; }
+  catch { e.target.textContent = "コピーできませんでした"; }
+  setTimeout(() => { e.target.textContent = "コピー"; }, 1600);
+});
+
+controls.autoRotateSpeed = 1.2;
+renderer.setAnimationLoop((now) => {
+  if (fly) {
+    const k = Math.min(1, (now - fly.start) / 700), s = k * k * (3 - 2 * k);
+    camera.position.lerpVectors(fly.from.p, fly.to.p, s);
+    controls.target.lerpVectors(fly.from.t, fly.to.t, s);
+    if (k === 1) fly = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

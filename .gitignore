@@ -1,0 +1,5 @@
+# Blender が保存時に作るバックアップ
+*.blend1
+*.blend2
+__pycache__/
+.DS_Store
