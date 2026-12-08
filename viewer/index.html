@@ -152,7 +152,9 @@ const stage = document.getElementById("stage");
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (err) { $("load").textContent = "このブラウザでは WebGL が使えないため、3D を表示できません"; throw err; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -239,7 +241,33 @@ function partOf(obj) {
   return null;
 }
 
-new GLTFLoader().load(stage.dataset.model, (gltf) => {
+// モデルを読み込む。.glb をそのまま読むか、.txt なら中身は .glb を base64 にした文字列
+// （Claude の Artifact では .glb を置けないため、プレビュー版は .txt で配っている）
+async function loadModel(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const total = Number(res.headers.get("Content-Length")) || 0;
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.length;
+    $("load").textContent = total ? `読み込み中… ${Math.round((got / total) * 100)}%` : `読み込み中… ${(got / 1048576).toFixed(1)} MB`;
+  }
+  let bytes = new Uint8Array(got);
+  let at = 0;
+  for (const c of chunks) { bytes.set(c, at); at += c.length; }
+  if (url.endsWith(".txt")) {
+    const bin = atob(new TextDecoder().decode(bytes).trim());
+    bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+  }
+  return new Promise((ok, ng) => new GLTFLoader().parse(bytes.buffer, "", ok, ng));
+}
+
+loadModel(stage.dataset.model).then((gltf) => {
   const root = gltf.scene;
   root.traverse((o) => {
     if (o.isMesh) {
@@ -256,10 +284,7 @@ new GLTFLoader().load(stage.dataset.model, (gltf) => {
   if (snowman) for (const c of snowman.children) pieces.push({ obj: c, base: c.position.clone() });
   buildChips();
   $("load").classList.add("done");
-}, (e) => {
-  if (e.total) $("load").textContent = `読み込み中… ${Math.round((e.loaded / e.total) * 100)}%`;
-  else $("load").textContent = `読み込み中… ${(e.loaded / 1048576).toFixed(1)} MB`;
-}, (err) => {
+}).catch((err) => {
   $("load").textContent = "モデルを読み込めませんでした（ローカルなら python3 -m http.server で開いてください）";
   console.error(err);
 });
