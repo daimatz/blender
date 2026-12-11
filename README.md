@@ -23,6 +23,7 @@ Blender（ブレンダー）を **まったく触ったことがない人** が�
 | 00 | [準備と画面の見方](lessons/00_setup/README.md) | インストール、画面の名前、視点の動かし方、ショートカット、スクリプトの動かし方 | – |
 | 01 | [はじめての立体（Hello Cube）](lessons/01_hello_cube/README.md) | 選択・移動・回転・拡大縮小、マテリアル（色）、ライト、レンダリング | ![](lessons/01_hello_cube/hello_cube.png) |
 | 02 | [雪だるまを作る](lessons/02_snowman/README.md) | 図形の追加と組み合わせ、なめらか表示、親子関係、カメラの置き方、保存・書き出し | ![](lessons/02_snowman/snowman.png) |
+| 03 | [赤ちゃん用ミルクの計量スプーンを作る（3D プリント）](lessons/03_milk_spoon/README.md) | mm 単位、容積から大きさを計算、編集モードの押し出し、Boolean（くっつける・くり抜く）、文字を彫る、体積チェック、STL 書き出し | ![](lessons/03_milk_spoon/milk_spoon.png) |
 
 この先やってみたいこと（案）は [次のステップ](#次のステップ案) を参照。
 
@@ -42,6 +43,9 @@ alias blender=/Applications/Blender.app/Contents/MacOS/Blender
 
 # レッスン2を実行すると、画像(.png)・Blender ファイル(.blend)・3D ファイル(.glb)が書き出される
 blender -b --factory-startup -P lessons/02_snowman/snowman.py
+
+# レッスン3を実行すると、3D プリント用の .stl も書き出される
+blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py
 
 # 画質を落として速く試したいとき
 blender -b --factory-startup -P lessons/02_snowman/snowman.py -- --quick
@@ -70,8 +74,8 @@ python3 -m http.server 8000
 
 ## 次のステップ（案）
 
-- **モディファイア**: Subdivision Surface で角を丸める、Array で並べる
-- **編集モード**: 頂点・辺・面をいじって、図形を自由に変形する
+- **モディファイア**: Subdivision Surface で角を丸める、Array で並べる（Boolean はレッスン03で使いました）
+- **編集モード**: 頂点・辺・面をいじって、図形を自由に変形する（押し出し `E` と一部の点の移動はレッスン03で使いました）
 - **アニメーション**: キーフレームで雪だるまを動かす、ターンテーブル動画を作る
 - **ジオメトリノード**: 木を森にばらまく
 - **スカルプト**: 粘土のように形を盛る・削る
