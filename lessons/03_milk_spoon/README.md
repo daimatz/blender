@@ -1,13 +1,15 @@
 # レッスン03: 赤ちゃん用ミルクの計量スプーンを作る（3D プリント）
 
 粉ミルクの缶に付いてくるスプーン（**すりきり 1 杯で、できあがり 20ml 分**）と同じ考え方で、
-**20ml 用・40ml 用・80ml 用** の 3 本のスプーンを作り、3D プリンター用の **STL ファイル** に書き出します。
+**20ml 用・40ml 用・60ml 用・80ml 用** の 4 本のスプーンを作り、3D プリンター用の **STL / 3MF ファイル** に書き出します。
+Bambu Lab **A1 mini** のプレート 1 枚に 4 本まとめて印刷できます（[A1 mini で印刷する](#bambu-lab-a1-mini-で印刷する)）。
 
 今までのレッスンと違って「実物を作る」ので、**大きさ（容積）をきっちり合わせる** のがテーマです。
 
 ![完成イメージ](milk_spoon.png)
 
-- 印刷用ファイル: [`milk_spoon_20ml.stl`](milk_spoon_20ml.stl) / [`milk_spoon_40ml.stl`](milk_spoon_40ml.stl) / [`milk_spoon_80ml.stl`](milk_spoon_80ml.stl)
+- A1 mini 用（4 本をプレートに並べたもの）: [`milk_spoon_a1mini.3mf`](milk_spoon_a1mini.3mf)
+- 1 本ずつの印刷用ファイル: [`milk_spoon_20ml.stl`](milk_spoon_20ml.stl) / [`milk_spoon_40ml.stl`](milk_spoon_40ml.stl) / [`milk_spoon_60ml.stl`](milk_spoon_60ml.stl) / [`milk_spoon_80ml.stl`](milk_spoon_80ml.stl)
   （GitHub 上でクリックすると、ブラウザでぐるぐる回して見られます）
 - 完成ファイル: [`milk_spoon.blend`](milk_spoon.blend)
 - スクリプト: [`milk_spoon.py`](milk_spoon.py)
@@ -53,6 +55,7 @@
 |---------|--------------|------------|------|------|------|
 | 20ml 用 | 2.6g | 6.0ml | 22.7mm | 18.1mm | 103mm |
 | 40ml 用 | 5.2g | 12.0ml | 28.6mm | 22.8mm | 109mm |
+| 60ml 用 | 7.8g | 18.0ml | 32.7mm | 26.2mm | 113mm |
 | 80ml 用 | 10.4g | 24.0ml | 36.0mm | 28.8mm | 116mm |
 
 ## 設計図
@@ -99,7 +102,7 @@ r = (V ÷ 4.12) の 3 乗根
 
 ## GUI で作ってみよう（20ml 用）
 
-GUI の数値は 20ml 用のものです。40ml 用・80ml 用の数値は、スクリプトを実行すると表で出てきます（[下](#スクリプトで同じことをする)）。
+GUI の数値は 20ml 用のものです。40ml 用・60ml 用・80ml 用の数値は、スクリプトを実行すると表で出てきます（[下](#スクリプトで同じことをする)）。
 
 ### 0. 新しいシーンを用意して、単位を mm にする
 
@@ -189,7 +192,7 @@ blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py            #
 blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py -- --quick # お試し（数十秒）
 ```
 
-`milk_spoon.png`・`milk_spoon.blend`・`milk_spoon_20ml.stl`・`milk_spoon_40ml.stl`・`milk_spoon_80ml.stl` が書き出されます。
+`milk_spoon.png`・`milk_spoon.blend`・`milk_spoon_20ml.stl`〜`milk_spoon_80ml.stl`・`milk_spoon_a1mini.3mf` が書き出されます。
 実行すると、測った容積と、GUI で作るときの数値の表も出てきます。
 
 ```
@@ -198,6 +201,7 @@ blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py -- --quick #
 |---|---|---|---|---|---|---|---|
 | 20ml 用 | 6.00 ml | 6.00 ml | 22.7 mm | 18.1 mm | 103 mm | 7.5 cm³ | OK |
 | 40ml 用 | 12.00 ml | 12.00 ml | 28.6 mm | 22.8 mm | 109 mm | 9.2 cm³ | OK |
+| 60ml 用 | 18.00 ml | 18.00 ml | 32.7 mm | 26.2 mm | 113 mm | 10.6 cm³ | OK |
 | 80ml 用 | 24.00 ml | 24.00 ml | 36.0 mm | 28.8 mm | 116 mm | 11.8 cm³ | OK |
 ```
 
@@ -205,6 +209,7 @@ blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py -- --quick #
 |---|---|---|---|---|
 | 20ml 用 | 5.36 / 13.33 / 7.97 → 12.16 | 4.53 / 11.33 / 6.80 / 5.40 → 12.33 | 17.64 / 83.33 | 20.14 |
 | 40ml 用 | 6.54 / 16.28 / 9.74 → 15.11 | 5.71 / 14.28 / 8.57 / 6.28 → 15.28 | 22.35 / 86.28 | 24.85 |
+| 60ml 用 | 7.37 / 18.35 / 10.98 → 17.18 | 6.54 / 16.35 / 9.81 / 6.90 → 17.35 | 25.66 / 88.35 | 28.16 |
 | 80ml 用 | 8.03 / 19.99 / 11.97 → 18.82 | 7.20 / 17.99 / 10.80 / 7.40 → 18.99 | 28.29 / 89.99 | 30.79 |
 
 [`milk_spoon.py`](milk_spoon.py) の中身は上の手順と同じ順番になっています。
@@ -220,16 +225,45 @@ blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py -- --quick #
 | `build_spoon()` | スプーン 1 本を組み立てる | 1〜5 |
 | `measure_cavity()` | モディファイアをオン・オフして、くぼみの容積を測る | 6 |
 | `export_stl()` | 印刷する向き（ふちが下）にして STL を書き出す | 7 |
-| `arrange_for_photo()` / `build_stage()` / `setup_render()` | 3 本を並べて、床・光・カメラを置いて撮影 | – |
+| `plate_layout()` / `export_3mf()` | 全部を 1 枚のプレート（`PLATE_SIZE` = 180mm）に互い違いに並べて、3MF を書き出す | – |
+| `arrange_for_photo()` / `build_stage()` / `setup_render()` | 並べて、床・光・カメラを置いて撮影 | – |
 
 スクリプトのいちばん上の数字（`MILK_ML`、`WALL`、`HANDLE_LENGTH` など）を変えると、形を変えられます。
 
 ## 印刷のしかた
 
-- **向き**: STL のまま（ふちが下）。**サポートなし**
-- **材料**: 食品に触れてよいと明記された **PETG** など（[使う前に必ず読んでください](#使う前に必ず読んでください) も参照）
+- **向き**: STL / 3MF のまま（ふちが下）。**サポートなし**
+- **材料**: 食品に触れてよいと明記されたフィラメント（[使う前に必ず読んでください](#使う前に必ず読んでください) も参照）。ベッドにのり（スティックのり・液体のり）は使わない
 - **設定の目安**: ノズル 0.4mm、積層ピッチ 0.2mm（文字の深さ 0.6mm = 3 層）、壁のループ数 5（厚さ 2mm のかべが、すき間なく埋まる）
 - **使い方**: 粉をすくったら、缶のすりきり用のふちや、清潔なナイフの背で **すりきる**。押し固めない
+
+### Bambu Lab A1 mini で印刷する
+
+[`milk_spoon_a1mini.3mf`](milk_spoon_a1mini.3mf) には、4 本が A1 mini のプレート（180 × 180mm）1 枚に並べてあります。
+ふちを下にして、カップと持ち手が互い違いになるように置き、スプーンどうしは 6mm 以上、プレートのふちからは 28mm 以上離してあります。
+
+1. Bambu Studio で **File → Open Project** → `milk_spoon_a1mini.3mf`（ウィンドウにドラッグしても OK）
+   - Blender で作ったファイルなので「The 3mf is not from Bambu Lab, load geometry data and color data only.」と出ることがあります。
+     形と並び方だけを読み込む、という意味なので、そのままで大丈夫です（印刷の設定は次の手順で選びます）
+2. 左上で次のように選ぶ
+   - **Printer**: Bambu Lab A1 mini 0.4 nozzle
+   - **Plate type**: Textured PEI Plate（A1 mini に付いてくるプレート）
+   - **Filament**: 実際に使うもの（例: Bambu PETG Basic、Bambu PLA Pure）
+   - **Process**: 0.20mm Standard @BBL A1M
+3. Process の設定を 4 か所だけ変える（右上の **Advanced** をオンにすると全部の項目が出ます）
+
+   | タブ | 項目 | 値 | 理由 |
+   |------|------|----|------|
+   | Strength | Wall loops | `5` | 厚さ 2mm のかべを、すき間なく線で埋める |
+   | Quality | Elephant foot compensation | `0.15` mm | 1 層目（ふち）が押しつぶされて内側にはみ出すのをおさえる（A1 mini の標準は 0） |
+   | Support | Enable support | オフ（標準のまま） | 底の内側を 45 度にしてあるので不要 |
+   | Others | Brim type | `No-brim` | ふちにブリム（つば）が付くと、すりきりのじゃまになる |
+
+4. **Slice plate** → プレビューで、サポートが付いていないこと、4 本ともふちと持ち手が 1 層目からプレートに付いていることを確かめる
+5. **Print plate**（または **Export plate sliced file** で microSD カードに書き出して、プリンター本体から印刷）
+6. 印刷できたら、ふちのバリを取って、下の [補正のしかた](#補正のしかたいちばん大事) で量を確かめる
+
+> 1 本だけ印刷したいときは、その STL（例: `milk_spoon_60ml.stl`）を開いて、同じ設定で印刷します。
 
 ## 補正のしかた（いちばん大事）
 
@@ -249,7 +283,7 @@ blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py -- --quick #
    blender -b --factory-startup -P lessons/03_milk_spoon/milk_spoon.py -- --base-ml 6.3
    ```
 
-4. 40ml 用 1 杯 = 20ml 用 2 杯分、80ml 用 1 杯 = 20ml 用 4 杯分の重さになるかも確かめる
+4. 40ml 用 1 杯 = 20ml 用 2 杯分、60ml 用 1 杯 = 3 杯分、80ml 用 1 杯 = 4 杯分の重さになるかも確かめる
 
 > 補正しても、印刷のくせ（穴は少し小さめに印刷されがち）は毎回ほぼ同じなので、1 回合わせれば次からもそのまま使えます。
 

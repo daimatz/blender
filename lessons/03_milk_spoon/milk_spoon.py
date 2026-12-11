@@ -2,8 +2,8 @@
 レッスン3: 赤ちゃん用ミルクの計量スプーンを作る（3D プリント用）
 ================================================================
 
-粉ミルクを量るスプーンを 3 本（20ml 用・40ml 用・80ml 用）作り、
-3D プリンターで印刷できる STL ファイルとして書き出すスクリプトです。
+粉ミルクを量るスプーンを 4 本（20ml 用・40ml 用・60ml 用・80ml 用）作り、
+3D プリンターで印刷できる STL / 3MF ファイルとして書き出すスクリプトです。
 
 「20ml 用」は、粉ミルクの缶に付いてくるスプーンと同じ考え方で、
 **すりきり 1 杯で、できあがり 20ml のミルクが作れる粉の量** を量るスプーンです。
@@ -28,11 +28,12 @@
 
     出力: lessons/03_milk_spoon/milk_spoon.png        （レンダリング画像）
           lessons/03_milk_spoon/milk_spoon.blend      （Blender のファイル）
-          lessons/03_milk_spoon/milk_spoon_20ml.stl   （3D プリント用。40ml・80ml も同様）
+          lessons/03_milk_spoon/milk_spoon_20ml.stl   （3D プリント用。40ml・60ml・80ml も同様）
+          lessons/03_milk_spoon/milk_spoon_a1mini.3mf （4 本を A1 mini のプレートに並べたもの）
 
 (B) Blender の画面で実行する:
     上部タブ「Scripting」→ テキストエディタで「Open」→ このファイルを開く →
-    ▶（Run Script）ボタン。シーンがスプーン 3 本に置き換わります。
+    ▶（Run Script）ボタン。シーンがスプーン 4 本に置き換わります。
     （画面で実行したときは、画像やファイルの書き出しはしません）
 """
 
@@ -50,7 +51,7 @@ from mathutils import Matrix
 # ---------------------------------------------------------------------------
 
 # 作るスプーン: できあがりのミルクの量（ml）
-MILK_ML = (20, 40, 80)
+MILK_ML = (20, 40, 60, 80)
 
 # 「20ml 用」スプーンの中身の容積（ml）= 缶に付いてくるスプーンの容積の目安。
 #   日本の粉ミルクの多くは「すりきり 1 杯 約 2.6g で、できあがり 20ml」。
@@ -75,6 +76,10 @@ HOLE_RADIUS = 2.5   # 持ち手の先の、ひっかけ用の穴の半径（mm�
 LABEL_SIZE = 9      # 持ち手に彫る文字の大きさ（mm）。小さすぎると線が細くて印刷できない
 LABEL_DEPTH = 0.6   # 文字を彫る深さ（mm）
 SEGMENTS = 128      # 円をいくつの辺で近似するか（多いほどなめらか）
+
+# 3D プリンターの造形できる広さ（mm）。Bambu Lab A1 mini は 180 × 180 × 180
+PLATE_SIZE = 180
+PLATE_GAP = 6       # プレートに並べるときの、スプーンどうしのすき間（mm）
 
 
 def deg(d):
@@ -288,7 +293,7 @@ def build_spoon(milk_ml, base_ml, material, root_coll):
     # --- 本体: カップの外側。底の角は 45 度で面取り。これにモディファイアを付けていく ---
     body = add_cup(coll, f"Spoon_{tag}", d["R_foot"], d["R"], 0, d["chamfer_h"], rim)
     # 本体の原点（オレンジの点）を、カップの底の中心 (0, 0, 0) に移す。
-    # あとで 3 本を並べるとき、この点を中心に回したり動かしたりできる
+    # あとで何本か並べるとき、この点を中心に回したり動かしたりできる
     # GUI: 3D カーソルが原点にある状態で Object → Set Origin → Origin to 3D Cursor
     bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
 
@@ -393,18 +398,24 @@ def report(spoons, base_ml):
 
 
 # ---------------------------------------------------------------------------
-# 7. 3D プリント用に STL で書き出す
+# 7. 3D プリント用に書き出す（STL と 3MF）
 #    GUI: スプーンを選ぶ → File → Export → STL (.stl)
 #         右側で「Selection Only」と「Apply Modifiers」にチェック
 #    ここでは「ふちを下にした向き」（印刷する向き）にひっくり返してから書き出す
 # ---------------------------------------------------------------------------
-def export_stl(spoon, path):
+def print_mesh(spoon):
+    """モディファイアをかけた後の形を、印刷する向き（ふちが下、Z=0）にしたメッシュ"""
     obj = spoon["obj"]
     depsgraph = bpy.context.evaluated_depsgraph_get()
     mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph))
     mesh.transform(obj.matrix_world)
     # X 軸まわりに 180 度まわして上下を逆に → ふちが Z=0 にくるように下ろす
     mesh.transform(Matrix.Translation((0, 0, spoon["rim"])) @ Matrix.Rotation(deg(180), 4, "X"))
+    return mesh
+
+
+def export_stl(spoon, path):
+    mesh = print_mesh(spoon)
     tmp = bpy.data.objects.new("Print", mesh)
     bpy.context.scene.collection.objects.link(tmp)
 
@@ -418,13 +429,112 @@ def export_stl(spoon, path):
     bpy.data.meshes.remove(mesh)
 
 
+def plate_layout(spoons):
+    """全部のスプーンを 1 枚のプレートに並べる位置を決める。
+
+    カップ（太い）と持ち手（細い）が隣り合うように、1 本おきに 180 度まわして、
+    互い違いに並べる。返り値は (Z 回転の角度, X, Y) のリスト。プレートの左手前が (0, 0)。
+    """
+    def half_width(s, x):
+        """真上から見たときの、X の位置でのスプーンの幅の半分（なければ 0）"""
+        w = 0.0
+        if abs(x) <= s["R"]:
+            w = max(w, math.sqrt(s["R"] ** 2 - x ** 2))           # カップ
+        if 0 <= x <= s["handle_end"]:
+            w = max(w, HANDLE_WIDTH / 2)                           # 持ち手
+        dx = x - s["handle_end"]
+        if abs(dx) <= HANDLE_WIDTH / 2:
+            w = max(w, math.sqrt((HANDLE_WIDTH / 2) ** 2 - dx ** 2))  # 持ち手の先の丸
+        return w
+
+    placed = []
+    for i, s in enumerate(spoons):
+        flip = i % 2 == 1                                      # 1 本おきに 180 度まわす
+        center = (s["handle_end"] + HANDLE_WIDTH / 2 - s["R"]) / 2  # 左右のまん中
+        placed.append((flip, center, s))
+
+    def profile(p, x):
+        flip, center, s = p
+        local_x = center - x if flip else center + x           # 並べた後の X → スプーンの X
+        return half_width(s, local_x)
+
+    xs = [k * 0.25 for k in range(-PLATE_SIZE * 2, PLATE_SIZE * 2 + 1)]
+    ys = [0.0]
+    for a, b in zip(placed, placed[1:]):
+        need = max(profile(a, x) + profile(b, x) for x in xs) + PLATE_GAP
+        ys.append(ys[-1] + need)
+
+    widest = [max(profile(p, x) for x in xs) for p in placed]
+    y_min = ys[0] - widest[0]
+    y_max = ys[-1] + widest[-1]
+    shift = PLATE_SIZE / 2 - (y_min + y_max) / 2              # 全体をプレートのまん中へ
+    length = max(s["R"] + s["handle_end"] + HANDLE_WIDTH / 2 for s in spoons)
+    if y_max - y_min > PLATE_SIZE - 10 or length > PLATE_SIZE - 10:
+        print(f"注意: {PLATE_SIZE}mm のプレートに入りきりません（幅 {y_max - y_min:.0f}mm、長さ {length:.0f}mm）")
+
+    return [(180 if flip else 0, PLATE_SIZE / 2, y + shift)
+            for (flip, _, _), y in zip(placed, ys)]
+
+
+def export_3mf(spoons, path):
+    """1 枚のプレートに並べた状態で 3MF に書き出す。
+
+    3MF は 3D プリント用の新しいファイル形式で、中身は「XML を ZIP でまとめたもの」。
+    Blender には 3MF の書き出しが入っていないので、ここで直接書く。
+    Bambu Studio などのスライサーで開くと、並べた状態のまま読み込まれる。
+    """
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    objects, items = [], []
+    for k, (s, (angle, x, y)) in enumerate(zip(spoons, plate_layout(spoons)), start=1):
+        mesh = print_mesh(s)
+        # 左右のまん中を原点にして、必要なら Z 軸まわりに 180 度まわす
+        center = (s["handle_end"] + HANDLE_WIDTH / 2 - s["R"]) / 2
+        mesh.transform(Matrix.Rotation(deg(angle), 4, "Z") @ Matrix.Translation((-center, 0, 0)))
+        mesh.calc_loop_triangles()
+        verts = "".join(f'<vertex x="{v.co.x:.4f}" y="{v.co.y:.4f}" z="{v.co.z:.4f}"/>'
+                        for v in mesh.vertices)
+        tris = "".join(f'<triangle v1="{t.vertices[0]}" v2="{t.vertices[1]}" v3="{t.vertices[2]}"/>'
+                       for t in mesh.loop_triangles)
+        name = escape(f"milk_spoon_{s['milk_ml']}ml")
+        objects.append(f'<object id="{k}" name="{name}" type="model"><mesh>'
+                       f'<vertices>{verts}</vertices><triangles>{tris}</triangles></mesh></object>')
+        items.append(f'<item objectid="{k}" transform="1 0 0 0 1 0 0 0 1 {x:.4f} {y:.4f} 0"/>')
+        bpy.data.meshes.remove(mesh)
+
+    model = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+             '<model unit="millimeter" xml:lang="en-US" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
+             '<metadata name="Title">Milk spoons</metadata>\n'
+             '<metadata name="Application">Blender milk_spoon.py</metadata>\n'
+             f'<resources>\n{chr(10).join(objects)}\n</resources>\n'
+             f'<build>\n{chr(10).join(items)}\n</build>\n</model>\n')
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+        '</Types>\n')
+    rels = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+        'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
+        '</Relationships>\n')
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", content_types)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("3D/3dmodel.model", model)
+
+
 # ---------------------------------------------------------------------------
 # 8. 写真を撮るための舞台（床・ライト・カメラ）
 # ---------------------------------------------------------------------------
 def arrange_for_photo(spoons):
-    # 3 本を少しずらして並べる（部品は本体の子なので、いっしょに動く）
+    # 少しずらして並べる（部品は本体の子なので、いっしょに動く）
     for i, s in enumerate(spoons):
-        s["obj"].location = (-48 - 8 * i, -52 + 55 * i, 0)   # 奥にいくほど少し左へ
+        s["obj"].location = (-30 - 8 * i, -66 + 46 * i, 0)   # 奥にいくほど少し左へ
         s["obj"].rotation_euler = (0, 0, deg(8))             # Z 軸まわりに 8 度
 
 
@@ -448,7 +558,7 @@ def build_stage(scene):
     bg.inputs["Color"].default_value = (0.85, 0.88, 0.95, 1.0)
     bg.inputs["Strength"].default_value = 0.6
 
-    bpy.ops.object.camera_add(location=(-6, -228, 292))
+    bpy.ops.object.camera_add(location=(2, -262, 330))
     cam = bpy.context.active_object
     cam.name = "Camera"
     cam.data.lens = 50
@@ -456,7 +566,7 @@ def build_stage(scene):
     cam.data.clip_end = 10000  # mm 単位なので、見える距離の上限を広げておく
     target = bpy.data.objects.new("Camera_Target", None)
     scene.collection.objects.link(target)
-    target.location = (-6, 2, 5)
+    target.location = (2, -2, 5)
     track = cam.constraints.new("TRACK_TO")  # GUI: Object Constraints → Track To
     track.target = target
     scene.camera = cam
@@ -487,6 +597,7 @@ def main():
     colors = {
         20: make_material("Pink", (0.95, 0.55, 0.60), roughness=0.35),
         40: make_material("Mint", (0.45, 0.82, 0.66), roughness=0.35),
+        60: make_material("Lemon", (0.97, 0.80, 0.38), roughness=0.35),
         80: make_material("Sky",  (0.45, 0.66, 0.95), roughness=0.35),
     }
     root = new_collection("Spoons", scene.collection)
@@ -500,6 +611,8 @@ def main():
     if bpy.app.background:
         for s in spoons:
             export_stl(s, os.path.join(here, f"milk_spoon_{s['milk_ml']}ml.stl"))
+        # 全部を A1 mini（180 × 180mm）のプレート 1 枚に並べたもの
+        export_3mf(spoons, os.path.join(here, "milk_spoon_a1mini.3mf"))
 
     arrange_for_photo(spoons)
     build_stage(scene)
